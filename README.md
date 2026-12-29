@@ -32,3 +32,8 @@ The `Get|Show|Test-SSLCertificate` cmdlets help you inspect an HTTPS endpoint an
 
 The [New-CertificateSigningRequest](docs/New-CertificateSigningRequest.md) and [Join-CertificateWithKey](docs/Join-CertificateWithKey.md) cmdlets can be used for a typical new certificate request process.
 Only RSA keys are currently supported and Certificate Extensions are hardcoded.
+These two cmdlets need PowerShell 7.4 or later. The rest of the module also works in Windows PowerShell 5.1.
+
+## Building
+
+`./build.ps1 build` needs the [.NET SDK](https://dotnet.microsoft.com/download) 8.0 or later. `./build.ps1 test` runs the tests.

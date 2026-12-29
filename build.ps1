@@ -53,20 +53,23 @@ $manifest = @{
     Author               = 'Chris Hunt'
     CompanyName          = 'Chris Hunt'
     Copyright            = '(c) Chris Hunt. All rights reserved.'
-    CompatiblePSEditions = @("Core")
+    CompatiblePSEditions = @("Desktop", "Core")
     Description          = 'A PowerShell module for working with x509 Certificates.'
     GUID                 = 'a88725e8-91aa-4a72-92e1-5eb968fb58a7'
 
     FunctionsToExport    = @()
     ModuleVersion        = [version]::new($Major, $Minor, $Build, $Revision)
-    PowerShellVersion    = '7.2'
-    ProjectUri           = "https://dev.azure.com/FreedomPay/Infrastructure/_git/$module"
+    PowerShellVersion    = '5.1'
+    ProjectUri           = "https://github.com/cdhunt/$module"
     RootModule           = "$module.psm1"
     Tags                 = @('ssl', 'certificates', 'x509')
 
     RequiredModules      = @( )
-    CmdletsToExport      = ''
-    VariablesToExport    = ''
+    CmdletsToExport      = @(
+        'ConvertTo-X509Certificate', 'Get-SSLCertificate', 'Join-CertificateWithKey',
+        'New-CertificateSigningRequest', 'Show-SSLCertificateUI', 'Test-SSLCertificate'
+    )
+    VariablesToExport    = @()
     AliasesToExport      = @('ConvertTo-Certificate','New-CSR')
 }
 
@@ -97,20 +100,17 @@ function Build {
     Copy-Item -Path "$src/$module.psm1" -Destination $publish
     Copy-Item -Path @("$parent/README.md") -Destination $publish -ErrorAction SilentlyContinue
 
-    $publicFunctions = Get-ChildItem -Path "$src/public/*.ps1"
-    $privateFunctions = Get-ChildItem -Path "$src/private/*.ps1" -ErrorAction SilentlyContinue
+    foreach ($framework in 'netstandard2.0', 'net8.0') {
+        # Keep intermediate output out of $publish so only the module files ship.
+        $output = [System.IO.Path]::Combine($src, 'bin', 'publish', $framework)
+        if (Test-Path $output) { Remove-Item -Path $output -Recurse -Force }
+        dotnet publish "$src/$module.csproj" --configuration Release --framework $framework --output $output "-p:Version=$($manifest.ModuleVersion)"
+        if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
 
-    New-Item -Path "$publish/private" -ItemType Directory -ErrorAction SilentlyContinue | Out-Null
-    foreach ($function in $privateFunctions) {
-        Copy-Item -Path $function.FullName -Destination "$publish/private/$($function.Name)"
-        '. "$PSSCriptRoot/private/{0}"' -f $function.Name | Add-Content "$publish/$module.psm1"
-    }
-
-    New-Item -Path "$publish/public" -ItemType Directory -ErrorAction SilentlyContinue | Out-Null
-    foreach ($function in $publicFunctions) {
-        Copy-Item -Path $function.FullName -Destination "$publish/public/$($function.Name)"
-        '. "$PSSCriptRoot/public/{0}"' -f $function.Name | Add-Content "$publish/$module.psm1"
-        $manifest.FunctionsToExport += $function.BaseName
+        # Help is looked up next to the DLL.
+        New-Item -Path "$publish/$framework" -ItemType Directory | Out-Null
+        Copy-Item -Path "$output/$module.dll" -Destination "$publish/$framework"
+        Copy-Item -Path "$src/en-US" -Destination "$publish/$framework" -Recurse
     }
 
     if ($PSBoundParameters.ContainsKey('Prerelease')) {
@@ -128,16 +128,23 @@ function Test {
         Install-Module -Name Pester -MinimumVersion 5.5.0 -Confirm:$false -Force
     }
 
-    $config = New-PesterConfiguration -Hashtable @{
-        Run        = @{ Path = "test" }
-        TestResult = @{
-            Enabled      = $true
-            OutputFormat = "NUnitXml"
+    # Test in a child process. A loaded DLL cannot be unloaded and would block the next build.
+    & (Get-Process -Id $PID).Path -NoProfile -Command {
+        Import-Module Pester -MinimumVersion 5.5.0
+        $config = New-PesterConfiguration -Hashtable @{
+            Run        = @{ Path = "test"; Exit = $true }
+            TestResult = @{
+                Enabled      = $true
+                OutputFormat = "NUnitXml"
+            }
+            Output     = @{ Verbosity = "Detailed" }
         }
-        Output     = @{ Verbosity = "Detailed" }
+
+        Invoke-Pester -Configuration $config
     }
 
-    Invoke-Pester -Configuration $config
+    # Pass on the child's exit code when a test fails, so CI stops.
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
 
