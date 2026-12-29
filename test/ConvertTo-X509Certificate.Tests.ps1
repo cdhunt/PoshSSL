@@ -1,6 +1,6 @@
 Describe 'ConvertTo-X509Certificate' {
     BeforeAll {
-        . "$PSScriptRoot/../publish/PoshSSL/public/ConvertTo-X509Certificate.ps1"
+        Import-Module "$PSScriptRoot/../publish/PoshSSL" -Force
     }
 
     Context 'Base64 PEM' {

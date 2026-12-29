@@ -1,7 +1,6 @@
 Describe 'Get-SSLCertificate' {
     BeforeAll {
-        . "$PSScriptRoot/../publish/PoshSSL/public/Get-SSLCertificate.ps1"
-        $ServerCertificateCustomValidation_AlwaysTrust = { param($senderObject, $cert, $chain, $errors) return $true }
+        Import-Module "$PSScriptRoot/../publish/PoshSSL" -Force
     }
 
     Context 'Valid' {
@@ -29,7 +28,8 @@ Describe 'Get-SSLCertificate' {
             $sslStreamvalue.HashAlgorithm | Should -BeOfType 'Security.Authentication.HashAlgorithmType'
             $sslStreamvalue.HashStrength | Should -BeIn @(0, 128, 160)
             $sslStreamvalue.KeyExchangeAlgorithm | Should -BeOfType 'Security.Authentication.ExchangeAlgorithmType'
-            $sslStreamvalue.KeyExchangeStrength | Should -BeIn @(0, 256, 512, 768, 1024, 2048)
+            # X25519 reports 255.
+            $sslStreamvalue.KeyExchangeStrength | Should -BeIn @(0, 255, 256, 512, 768, 1024, 2048)
             $sslStreamvalue.SslProtocol | Should -BeOfType 'Security.Authentication.SslProtocols'
         }
     }
@@ -44,7 +44,13 @@ Describe 'Get-SSLCertificate' {
         }
 
         It "Errors when server and client protocols do not match" {
-            { Get-SSLCertificate -ComputerName 'https://tls-v1-2.badssl.com:1012/' -SslProtocols Tls11 } | Should -Throw
+            { Get-SSLCertificate -ComputerName 'https://tls-v1-2.badssl.com:1012/' -SslProtocol Tls11 -ErrorAction Stop } | Should -Throw
+        }
+
+        It 'Writes connection failures to the error stream' {
+            $cert = Get-SSLCertificate -ComputerName localhost -Port 1 -ErrorVariable failure -ErrorAction SilentlyContinue
+            $cert | Should -BeNullOrEmpty
+            $failure[0].FullyQualifiedErrorId | Should -BeLike 'CertificateUnavailable*'
         }
     }
 }

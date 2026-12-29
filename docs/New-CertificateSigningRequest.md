@@ -13,7 +13,7 @@ Create a new Certificate Signing Request with EnhancedKeyUsages of "Server Authe
 - `[String]` **State** _The State (S) or ProvinceName for the certificate SubjectName._ 
 - `[String]` **CountryCode** _The CountryCode (C) or Region for the certificate SubjectName._ 
 - `[String[]]` **SubjectAlternativeNames** _A list of SAN DNS Names._ 
-- `[Int32]` **RSAKeyLength** _Generate and use an RSA key pair of this size for the certificate._ 
+- `[Int32]` **RSAKeyLength** _Generate and use an RSA key pair of this size for the certificate. Default is 2048._ 
 - `[String]` **Path** _A directory path to store the Key and CSR PEM files. Default is the current directory._ 
 - `[Switch]` **PassThru** _Optionally send the CSR PEM content to the pipeline._ 
 
