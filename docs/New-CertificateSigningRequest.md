@@ -30,6 +30,16 @@ Create a new Certificate Signing Request with EnhancedKeyUsages of "Server Authe
 - `[String]` **Path** _A directory path to store the Key and CSR PEM files. Default is the current directory._ 
 - `[Switch]` **PassThru** _Optionally send the CSR PEM content to the pipeline._ 
 
+## Examples
+
+### Example 1
+
+Write www_example_com.csr and www_example_com.key to the current directory.
+
+```powershell
+New-CertificateSigningRequest -CommonName www.example.com -SubjectAlternativeNames www.example.com, example.com
+```
+
 ## Links
 
 - [Join-CertificateWithKey](Join-CertificateWithKey.md)
@@ -41,4 +51,4 @@ The Key is not encrypted. Ensure it is stored in a secure location.
 
 ## Outputs
 
-- `string`
+- `System.String`

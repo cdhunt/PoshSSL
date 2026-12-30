@@ -7,19 +7,19 @@ Verifies the entire chain for a given certificate object or hostname. The cmdlet
 ### Parameter Set 1
 
 - `[X509Certificate2]` **Certificate** _An X509Certificate2 certificate object._ Mandatory, ValueFromPipeline
-- `[Switch]` **RevocationMode** _The Revocation Mode to use in validation.
+- `[X509RevocationMode]` **RevocationMode** _The Revocation Mode to use in validation.
 NoCheck: No revocation check is performed on the certificate.
 Offline: A revocation check is made using a cached certificate revocation list (CRL).
 Online (Default): A revocation check is made using an online certificate revocation list (CRL)._ 
 
 ### Parameter Set 2
 
-- `[Switch]` **RevocationMode** _The Revocation Mode to use in validation.
+- `[String]` **ComputerName** _A hostname or Url of the server to retreive the certificate to test._ Mandatory
+- `[Int32]` **Port** _The port to connect to the remote server._ 
+- `[X509RevocationMode]` **RevocationMode** _The Revocation Mode to use in validation.
 NoCheck: No revocation check is performed on the certificate.
 Offline: A revocation check is made using a cached certificate revocation list (CRL).
 Online (Default): A revocation check is made using an online certificate revocation list (CRL)._ 
-- `[String]` **ComputerName** _A hostname or Url of the server to retreive the certificate to test._ Mandatory
-- `[Int32]` **Port** _The port to connect to the remote server._ 
 
 ## Examples
 
@@ -66,4 +66,4 @@ Test-SSLCertificate takes into consideration the status of each element in the c
 
 ## Outputs
 
-- `Bool`
+- `System.Boolean`

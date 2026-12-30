@@ -32,3 +32,7 @@ Thumbprint                                Subject              EnhancedKeyUsageL
 ----------                                -------              --------------------
 01556C24AE39A34AF91EA1561293E0F3C4F226D9  CN=MerchantPortal.C… {Server Authentication, Client Authentication}
 ```
+
+## Outputs
+
+- `System.Security.Cryptography.X509Certificates.X509Certificate2`

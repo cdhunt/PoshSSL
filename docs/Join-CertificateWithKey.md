@@ -29,3 +29,7 @@ Join-CertificateWithKey -Certificate .\mynew.cer -PrivateKey .\mynew.key -Passwo
 ## Notes
 
 The PFX file will be saved to the same directory as `$Certificate`.
+
+## Outputs
+
+- `System.Security.Cryptography.X509Certificates.X509Certificate2`
