@@ -36,4 +36,4 @@ These two cmdlets need PowerShell 7.4 or later. The rest of the module also work
 
 ## Building
 
-`./build.ps1 build` needs the [.NET SDK](https://dotnet.microsoft.com/download) 8.0 or later. `./build.ps1 test` runs the tests.
+`./build.ps1 Build` needs PowerShell 7.6 or later and the [.NET SDK](https://dotnet.microsoft.com/download) 8.0 or later. `./build.ps1 Test` runs the tests, and `./build.ps1 Test -TestShell powershell` runs them in Windows PowerShell 5.1. The build uses [bob.builder](https://github.com/cdhunt/bob), and installs it if it is missing.
