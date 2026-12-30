@@ -1,21 +1,31 @@
 Describe 'Get-SSLCertificate' {
     BeforeAll {
         Import-Module "$PSScriptRoot/../publish/PoshSSL" -Force
+        . "$PSScriptRoot/TestServer.ps1"
+
+        $now = [DateTimeOffset]::UtcNow
+        $expired = Start-TestServer (New-TestCertificate -Subject 'CN=expired' -NotBefore $now.AddDays(-30) -NotAfter $now.AddDays(-1))
+        $selfSigned = Start-TestServer (New-TestCertificate -Subject 'CN=self-signed')
+    }
+
+    AfterAll {
+        foreach ($server in $expired, $selfSigned) { if ($server) { Stop-TestServer $server } }
     }
 
     Context 'Valid' {
         It "Returns <expected> (<name>)" -ForEach @(
             @{name = 'google.com'; expected = 'CN=*.google.com' }
             @{name = 'https://google.com'; expected = 'CN=*.google.com' }
-            @{name = 'https://hsts.badssl.com/'; expected = 'CN=*.badssl.com' }
+            @{name = 'https://google.com/'; expected = 'CN=*.google.com' }
         ) {
             $cert = Get-SSLCertificate -ComputerName $name
             $cert.Subject | Should -be $expected
         }
 
-        It "Returns CN=*.badssl.com (https://tls-v1-2.badssl.com:1012/) whe forcing Tls12" {
-            $cert = Get-SSLCertificate -ComputerName 'https://tls-v1-2.badssl.com' -Port 1012 -SslProtocol Tls12
-            $cert.Subject | Should -be 'CN=*.badssl.com'
+        It 'Uses the port and the protocol' {
+            $cert = Get-SSLCertificate -ComputerName 'https://localhost' -Port $selfSigned.Port -SslProtocol Tls12 -OutSslStreamVariable tls12Stream
+            $cert.Subject | Should -Be 'CN=self-signed'
+            $tls12Stream.SslProtocol | Should -Be 'Tls12'
         }
     }
 
@@ -35,16 +45,18 @@ Describe 'Get-SSLCertificate' {
     }
 
     Context 'Invalid' {
-        It "Returns <expected> (<name>)" -ForEach @(
-            @{name = 'expired.badssl.com'; expected = 'CN=*.badssl.com, OU=PositiveSSL Wildcard, OU=Domain Control Validated' }
-            @{name = 'https://self-signed.badssl.com'; expected = 'CN=*.badssl.com, O=BadSSL, L=San Francisco, S=California, C=US' }
-        ) {
-            $cert = Get-SSLCertificate -ComputerName $name
-            $cert.Subject | Should -be $expected
+        It 'Returns an expired certificate' {
+            $cert = Get-SSLCertificate -ComputerName localhost -Port $expired.Port
+            $cert.Subject | Should -Be 'CN=expired'
+        }
+
+        It 'Returns a self-signed certificate' {
+            $cert = Get-SSLCertificate -ComputerName "https://localhost:$($selfSigned.Port)"
+            $cert.Subject | Should -Be 'CN=self-signed'
         }
 
         It "Errors when server and client protocols do not match" {
-            { Get-SSLCertificate -ComputerName 'https://tls-v1-2.badssl.com:1012/' -SslProtocol Tls11 -ErrorAction Stop } | Should -Throw
+            { Get-SSLCertificate -ComputerName "https://localhost:$($selfSigned.Port)/" -SslProtocol Tls11 -ErrorAction Stop } | Should -Throw
         }
 
         It 'Writes connection failures to the error stream' {

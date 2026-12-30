@@ -1,13 +1,22 @@
 Describe 'Test-SSLCertificate' {
     BeforeAll {
         Import-Module "$PSScriptRoot/../publish/PoshSSL" -Force
+        . "$PSScriptRoot/TestServer.ps1"
+
+        $now = [DateTimeOffset]::UtcNow
+        $expired = Start-TestServer (New-TestCertificate -Subject 'CN=expired' -NotBefore $now.AddDays(-30) -NotAfter $now.AddDays(-1))
+        $selfSigned = Start-TestServer (New-TestCertificate -Subject 'CN=self-signed')
+    }
+
+    AfterAll {
+        foreach ($server in $expired, $selfSigned) { if ($server) { Stop-TestServer $server } }
     }
 
     Context 'Valid (Certificate)' {
         It "Returns True (<name>)" -ForEach @(
             @{name = 'google.com' }
             @{name = 'https://google.com' }
-            @{name = 'https://hsts.badssl.com/' }
+            @{name = 'https://google.com/' }
         ) {
             $result = Get-SSLCertificate -ComputerName $name | Test-SSLCertificate
             $result | Should -BeTrue
@@ -18,31 +27,39 @@ Describe 'Test-SSLCertificate' {
         It "Returns True (<name>)" -ForEach @(
             @{name = 'google.com' }
             @{name = 'https://google.com' }
-            @{name = 'https://hsts.badssl.com/' }
+            @{name = 'https://google.com/' }
         ) {
             $result = Test-SSLCertificate -ComputerName $name
             $result | Should -BeTrue
         }
 
-        It "Returns True (https://tls-v1-2.badssl.com:1012/)" {
-            $result = Test-SSLCertificate -ComputerName 'https://tls-v1-2.badssl.com' -Port 1012
-            $result | Should -BeTrue
-        }
     }
 
     Context 'Invalid' {
-        It "Returns False (expired.badssl.com)" {
-            $result = Get-SSLCertificate -ComputerName 'expired.badssl.com' | Test-SSLCertificate -ErrorAction SilentlyContinue
-            $result | Should -Not -BeTrue
-            $error[0].TargetObject.ChainElements.Certificate.Subject | Should -Contain 'CN=*.badssl.com, OU=PositiveSSL Wildcard, OU=Domain Control Validated'
-            $error[0].TargetObject.ChainStatus.Status | Should -Be 'NotTimeValid'
+        # A self-signed certificate is never trusted, so the chain of the expired one has both errors.
+        It 'Returns False for an expired certificate' {
+            $result = Get-SSLCertificate -ComputerName localhost -Port $expired.Port | Test-SSLCertificate -ErrorAction SilentlyContinue
+            $result | Should -BeFalse
+            $error[0].TargetObject.ChainElements.Certificate.Subject | Should -Contain 'CN=expired'
+            $error[0].TargetObject.ChainStatus.Status | Should -Contain 'NotTimeValid'
         }
 
-        It "Returns False (https://self-signed.badssl.com)" {
-            $result = Get-SSLCertificate -ComputerName 'https://self-signed.badssl.com' | Test-SSLCertificate -ErrorAction SilentlyContinue
-            $result | Should -Not -BeTrue
-            $error[0].TargetObject.ChainElements.Certificate.Subject | Should -Contain 'CN=*.badssl.com, O=BadSSL, L=San Francisco, S=California, C=US'
-            $error[0].TargetObject.ChainStatus.Status | Should -Be 'UntrustedRoot'
+        It 'Returns False for a self-signed certificate' {
+            $result = Get-SSLCertificate -ComputerName localhost -Port $selfSigned.Port | Test-SSLCertificate -ErrorAction SilentlyContinue
+            $result | Should -BeFalse
+            $error[0].TargetObject.ChainElements.Certificate.Subject | Should -Contain 'CN=self-signed'
+            $error[0].TargetObject.ChainStatus.Status | Should -Contain 'UntrustedRoot'
+            $error[0].TargetObject.ChainStatus.Status | Should -Not -Contain 'NotTimeValid'
+        }
+
+        It 'Uses the port from <Source>' -ForEach @(
+            @{ Source = 'the parameter' }
+            @{ Source = 'the URL' }
+        ) {
+            $target = if ($Source -eq 'the URL') { @{ ComputerName = "https://localhost:$($selfSigned.Port)/" } } else { @{ ComputerName = 'https://localhost'; Port = $selfSigned.Port } }
+            $result = Test-SSLCertificate @target -ErrorAction SilentlyContinue
+            $result | Should -BeFalse
+            $error[0].TargetObject.ChainElements.Certificate.Subject | Should -Contain 'CN=self-signed'
         }
     }
 }
