@@ -7,8 +7,8 @@ Open an SSL connection to the given host and read the presented server certifica
 ### Parameter Set 1
 
 - `[String]` **ComputerName** _A hostname or Url of the server to retreive the certificate._ Mandatory, ValueFromPipeline
-- `[Int32]` **Port** _The port to connect to the remote server._ 
-- `[Switch]` **SslProtocol** _The SslProtocols value that represents protocols used for authentication.
+- `[Int32]` **Port** _The port to connect to the remote server. Default is the port in the Url, or 443._ 
+- `[SslProtocols]` **SslProtocol** _The SslProtocols value that represents protocols used for authentication.
 The Default is None (Allows the operating system to choose the best protocol to use, and to block protocols that are not secure)._ 
 - `[X509Certificate[]]` **ClientCertificate** _A client certificate used for mTLS._ 
 - `[Switch]` **CheckCertificateRevocation** _Check the certificate revocation list._ 
